@@ -1,7 +1,18 @@
 import json
 
+import boto3
 import psycopg
 from confluent_kafka import Consumer
+
+from detect import detect_type
+
+s3 = boto3.client(
+    "s3",
+    endpoint_url="http://localhost:9000",
+    aws_access_key_id="raguser",
+    aws_secret_access_key="ragpassword123",
+    region_name="us-east-1",
+)
 
 consumer = Consumer(
     {
@@ -32,6 +43,16 @@ try:
             text = raw.decode("utf-8")
             event = json.loads(text)
 
+            try:
+                obj = s3.get_object(Bucket=event["bucket"], Key=event["key"])
+                file_bytes = obj["Body"].read()
+            except s3.exceptions.NoSuchKey:
+                print(f"{event['key']} doesnt exist")
+                consumer.commit(message=msg)
+                continue
+
+            detected = detect_type(file_bytes)
+
             cur = conn.execute(
                 "INSERT INTO files (file_id, bucket, key, content_type) "
                 "VALUES (%s, %s, %s, %s) ON CONFLICT (file_id) DO NOTHING",
@@ -39,7 +60,7 @@ try:
                     event["file_id"],
                     event["bucket"],
                     event["key"],
-                    event["content_type"],
+                    detected,
                 ),
             )
 
