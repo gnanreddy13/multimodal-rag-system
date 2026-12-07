@@ -1,0 +1,21 @@
+{
+  "description": "Follow-up questions: 'previous' is the question asked before, 'question' only makes sense with it ('it', 'its'). 'expected' = file(s) with the answer. type 'switch' = the user changes topic, the question must still find its own file.",
+  "questions": [
+    {"id": "f1", "type": "follow-up", "previous": "What is Apache Kafka?", "question": "Who created it and where?", "expected": ["apache_kafka.txt"]},
+    {"id": "f2", "type": "follow-up", "previous": "What is Kafka Streams?", "question": "Where does it keep its local state?", "expected": ["apache_kafka.txt"]},
+    {"id": "f3", "type": "follow-up", "previous": "What is photosynthesis?", "question": "Which organisms besides plants can do it?", "expected": ["photosynthesis.txt"]},
+    {"id": "f4", "type": "follow-up", "previous": "How do plants capture light?", "question": "Why does that make them look green?", "expected": ["photosynthesis.txt"]},
+    {"id": "f5", "type": "follow-up", "previous": "Tell me about the Taj Mahal", "question": "How many people visit it each year?", "expected": ["taj_mahal.docx"]},
+    {"id": "f6", "type": "follow-up", "previous": "Who built the Taj Mahal?", "question": "Who was the main architect?", "expected": ["taj_mahal.docx"]},
+    {"id": "f7", "type": "follow-up", "previous": "What is the Sun made of?", "question": "What will it turn into at the end of its life?", "expected": ["solar_system.pdf"]},
+    {"id": "f8", "type": "follow-up", "previous": "Tell me about the planet Mercury", "question": "How many days does its orbit take?", "expected": ["solar_system.pdf"]},
+    {"id": "f9", "type": "follow-up", "previous": "Is there a picture of the Golden Gate Bridge?", "question": "What color is it painted?", "expected": ["golden_gate_bridge.jpg"]},
+    {"id": "f10", "type": "follow-up", "previous": "Show me the photo of the cat", "question": "What color are its eyes?", "expected": ["cat.jpg"]},
+    {"id": "f11", "type": "follow-up", "previous": "Is there a photo of Mount Everest?", "question": "Is there snow on it?", "expected": ["mount_everest.webp"]},
+    {"id": "f12", "type": "follow-up", "previous": "Which picture shows the Las Vegas sign?", "question": "What words are written on it?", "expected": ["las_vegas_sign.jpg"]},
+    {"id": "f13", "type": "switch", "previous": "What is Apache Kafka?", "question": "What does chlorophyll do?", "expected": ["photosynthesis.txt"]},
+    {"id": "f14", "type": "switch", "previous": "Tell me about the Taj Mahal", "question": "Show me a picture of a pet", "expected": ["cat.jpg"]},
+    {"id": "f15", "type": "switch", "previous": "What is photosynthesis?", "question": "How long ago did the Solar System form?", "expected": ["solar_system.pdf"]},
+    {"id": "f16", "type": "switch", "previous": "Show me the photo of the cat", "question": "Who originally developed Kafka?", "expected": ["apache_kafka.txt"]}
+  ]
+}

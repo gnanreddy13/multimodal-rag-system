@@ -1,0 +1,32 @@
+[client]
+toolbarMode = "minimal"  # no Deploy button
+
+[server]
+maxUploadSize = 20  # MB, same as MAX_UPLOAD_MB (upload.py checks it again)
+
+[browser]
+gatherUsageStats = false
+
+# Neutral zinc greys with one indigo accent. The system font stack (SF Pro on macOS, Segoe UI on
+# Windows) needs no font download.
+[theme]
+base = "light"
+primaryColor = "#4f46e5"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f5"
+textColor = "#18181b"
+linkColor = "#4f46e5"
+borderColor = "#e4e4e7"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "0.625rem"
+buttonRadius = "0.625rem"
+baseFontSize = 15
+font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+headingFontWeights = 600
+
+[theme.sidebar]
+backgroundColor = "#fafafa"
+secondaryBackgroundColor = "#f4f4f5"
+borderColor = "#e4e4e7"

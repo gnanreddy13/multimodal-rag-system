@@ -1,0 +1,434 @@
+{
+  "description": "Retrieval eval set for the samples/ files. 'expected' = file(s) that contain the answer; an empty list means the answer is in no file (off-topic question). 'pages' (PDF only) = page(s) that contain the answer.",
+  "questions": [
+    {
+      "id": "k1",
+      "type": "text",
+      "question": "Who originally developed Kafka and when was it open sourced?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "k2",
+      "type": "text",
+      "question": "Why was the software named after the writer Franz Kafka?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "k3",
+      "type": "text",
+      "question": "Which company did the creators start after leaving LinkedIn, and who bought it?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "k4",
+      "type": "text",
+      "question": "What coordination service was removed in version 4.0?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "k5",
+      "type": "text",
+      "question": "How do share groups differ from consumer groups?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "k6",
+      "type": "text",
+      "question": "Which embedded database keeps local state for stream processing apps?",
+      "expected": [
+        "apache_kafka.txt"
+      ]
+    },
+    {
+      "id": "p1",
+      "type": "text",
+      "question": "What percentage of light energy do plants usually turn into chemical energy?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p2",
+      "type": "text",
+      "question": "What happens when the carbon-fixing enzyme grabs oxygen instead of CO2?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p3",
+      "type": "text",
+      "question": "Who weighed the soil of a potted plant to find out where its mass came from?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p4",
+      "type": "text",
+      "question": "What did the experiment with a candle and a mouse under a jar show?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p5",
+      "type": "text",
+      "question": "How can some sea slugs live off sunlight?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p6",
+      "type": "text",
+      "question": "Where do green plants get the electrons they need for photosynthesis?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p7",
+      "type": "text",
+      "question": "What sugars does the Calvin cycle produce?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p8",
+      "type": "text",
+      "question": "How is photosynthesis the opposite of cellular respiration?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "p9",
+      "type": "text",
+      "question": "Why do leaves look green?",
+      "expected": [
+        "photosynthesis.txt"
+      ]
+    },
+    {
+      "id": "i1",
+      "type": "image",
+      "question": "Show me a picture of a pet",
+      "expected": [
+        "cat.jpg"
+      ]
+    },
+    {
+      "id": "i2",
+      "type": "image",
+      "question": "Is there a photo of a famous landmark in California?",
+      "expected": [
+        "golden_gate_bridge.jpg"
+      ]
+    },
+    {
+      "id": "i3",
+      "type": "image",
+      "question": "Which image shows something you can eat?",
+      "expected": [
+        "red_apple.jpg"
+      ]
+    },
+    {
+      "id": "i4",
+      "type": "image",
+      "question": "Find an animal with green eyes",
+      "expected": [
+        "cat.jpg"
+      ]
+    },
+    {
+      "id": "i5",
+      "type": "image",
+      "question": "A suspension bridge over water",
+      "expected": [
+        "golden_gate_bridge.jpg"
+      ]
+    },
+    {
+      "id": "s1",
+      "type": "pdf",
+      "question": "How long ago did the Solar System form?",
+      "expected": [
+        "solar_system.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "s2",
+      "type": "pdf",
+      "question": "Which moons are bigger than the smallest planet?",
+      "expected": [
+        "solar_system.pdf"
+      ],
+      "pages": [
+        2
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "pdf",
+      "question": "Why did the giant planets form further out, beyond the frost line?",
+      "expected": [
+        "solar_system.pdf"
+      ],
+      "pages": [
+        3
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "pdf",
+      "question": "What will the Sun turn into at the end of its life?",
+      "expected": [
+        "solar_system.pdf"
+      ],
+      "pages": [
+        4
+      ]
+    },
+    {
+      "id": "s5",
+      "type": "pdf",
+      "question": "What is Mercury's orbital period in Earth days?",
+      "expected": [
+        "solar_system.pdf"
+      ],
+      "pages": [
+        6
+      ]
+    },
+    {
+      "id": "t1",
+      "type": "docx",
+      "question": "Who ordered the mausoleum to be built, and in memory of whom?",
+      "expected": [
+        "taj_mahal.docx"
+      ]
+    },
+    {
+      "id": "t2",
+      "type": "docx",
+      "question": "Who led the board of architects for the Taj Mahal?",
+      "expected": [
+        "taj_mahal.docx"
+      ]
+    },
+    {
+      "id": "t3",
+      "type": "docx",
+      "question": "How many tourists visit the Taj Mahal every year?",
+      "expected": [
+        "taj_mahal.docx"
+      ]
+    },
+    {
+      "id": "t4",
+      "type": "docx",
+      "question": "Which older tombs inspired the Taj Mahal's design?",
+      "expected": [
+        "taj_mahal.docx"
+      ]
+    },
+    {
+      "id": "i6",
+      "type": "image",
+      "question": "Show me the highest mountain on Earth",
+      "expected": [
+        "mount_everest.webp"
+      ]
+    },
+    {
+      "id": "i7",
+      "type": "image",
+      "question": "A desk toy with swinging steel balls",
+      "expected": [
+        "newtons_cradle.gif"
+      ]
+    },
+    {
+      "id": "i8",
+      "type": "image",
+      "question": "Find the glowing neon welcome sign",
+      "expected": [
+        "las_vegas_sign.jpg"
+      ]
+    },
+    {
+      "id": "i9",
+      "type": "image-text",
+      "question": "Which picture has the word NEVADA written on it?",
+      "expected": [
+        "las_vegas_sign.jpg"
+      ]
+    },
+    {
+      "id": "i10",
+      "type": "image-text",
+      "question": "Which image shows the title of Newton's Principia?",
+      "expected": [
+        "newtons_cradle.gif"
+      ]
+    },
+    {
+      "id": "b1",
+      "type": "scanned-pdf",
+      "question": "Who built the first two-wheeled riding machine, and where?",
+      "expected": [
+        "bicycle_history_scan.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "b2",
+      "type": "scanned-pdf",
+      "question": "Why were the early velocipedes nicknamed boneshakers?",
+      "expected": [
+        "bicycle_history_scan.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "b3",
+      "type": "scanned-pdf",
+      "question": "What made the penny-farthing dangerous to ride?",
+      "expected": [
+        "bicycle_history_scan.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "b4",
+      "type": "scanned-pdf",
+      "question": "Who developed a practical pneumatic tyre, and in which year?",
+      "expected": [
+        "bicycle_history_scan.pdf"
+      ],
+      "pages": [
+        2
+      ]
+    },
+    {
+      "id": "g1",
+      "type": "doc-image",
+      "question": "In which month did students borrow the most library books?",
+      "expected": [
+        "library_report.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "g2",
+      "type": "doc-image",
+      "question": "How many books were borrowed in June according to the chart?",
+      "expected": [
+        "library_report.pdf"
+      ],
+      "pages": [
+        1
+      ]
+    },
+    {
+      "id": "g3",
+      "type": "doc-image",
+      "question": "What kind of card does the print shop print on?",
+      "expected": [
+        "print_shop_process.docx"
+      ]
+    },
+    {
+      "id": "g4",
+      "type": "doc-image",
+      "question": "How long does a designer take to check a customer's file?",
+      "expected": [
+        "print_shop_process.docx"
+      ]
+    },
+    {
+      "id": "o1",
+      "type": "off-topic",
+      "question": "What is the capital of Australia?",
+      "expected": []
+    },
+    {
+      "id": "o2",
+      "type": "off-topic",
+      "question": "How do I bake sourdough bread?",
+      "expected": []
+    },
+    {
+      "id": "o3",
+      "type": "off-topic",
+      "question": "Who won the 2018 football World Cup?",
+      "expected": []
+    },
+    {
+      "id": "o4",
+      "type": "off-topic",
+      "question": "What is the boiling point of water at sea level in Fahrenheit?",
+      "expected": []
+    },
+    {
+      "id": "o5",
+      "type": "off-topic",
+      "question": "Who wrote the novel Pride and Prejudice?",
+      "expected": []
+    },
+    {
+      "id": "o6",
+      "type": "off-topic",
+      "question": "How do I reset a forgotten Wi-Fi router password?",
+      "expected": []
+    },
+    {
+      "id": "o7",
+      "type": "off-topic",
+      "question": "What are the rules of cricket's LBW law?",
+      "expected": []
+    },
+    {
+      "id": "o8",
+      "type": "off-topic",
+      "question": "Which programming language was created by Guido van Rossum?",
+      "expected": []
+    },
+    {
+      "id": "o9",
+      "type": "off-topic",
+      "question": "What is the best recipe for chocolate chip cookies?",
+      "expected": []
+    },
+    {
+      "id": "o10",
+      "type": "off-topic",
+      "question": "How many players are on a basketball team on court?",
+      "expected": []
+    }
+  ]
+}

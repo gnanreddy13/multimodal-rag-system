@@ -1,0 +1,11 @@
+# never bake secrets or local state into the image
+.env
+.venv/
+.git/
+.claude/
+.vscode/
+__pycache__/
+*.pyc
+.DS_Store
+samples/
+scripts/

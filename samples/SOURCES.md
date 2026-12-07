@@ -1,0 +1,13 @@
+# Sample file sources (all public, freely licensed)
+- apache_kafka.txt — Wikipedia "Apache Kafka", CC BY-SA 4.0
+- photosynthesis.txt — Wikipedia "Photosynthesis", CC BY-SA 4.0
+- cat.jpg — Wikimedia Commons File:Cat03.jpg, GFDL 1.2
+- golden_gate_bridge.jpg — Wikimedia Commons File:Golden_Gate_Bridge_as_seen_from_Battery_East.jpg, CC BY-SA 4.0
+- red_apple.jpg — Wikimedia Commons File:Red_Apple.jpg, CC BY 2.0
+- solar_system.pdf — Wikipedia "Solar System" as PDF (Wikipedia REST API), CC BY-SA 4.0
+- taj_mahal.docx — Wikipedia "Taj Mahal", converted to .docx with macOS textutil, CC BY-SA 4.0
+- newtons_cradle.gif — Wikimedia Commons File:Newtons_cradle_animation_book_2.gif, CC BY-SA 3.0
+- las_vegas_sign.jpg — Wikimedia Commons File:Welcome_to_Fabulous_Las_Vegas_sign.jpg (960px), CC BY-SA 3.0
+- mount_everest.webp — Wikimedia Commons File:Mount_Everest_as_seen_from_Drukair2_PLW_edit.jpg (960px), CC BY-SA 2.0, converted to WebP
+- bicycle_history_scan.pdf — written for this project, rendered as image-only pages by scripts/make_scanned_sample.py (tests OCR)
+- library_report.pdf, print_shop_process.docx — made-up example documents written for this project, with a bar chart / process diagram drawn by scripts/make_figure_samples.py (tests describing pictures inside documents)

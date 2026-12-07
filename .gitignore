@@ -5,3 +5,6 @@
 .env
 __pycache__/
 .vscode/
+
+# downloaded benchmark data (download steps at the top of eval/run_beir.py)
+eval/data/

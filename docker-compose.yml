@@ -1,7 +1,23 @@
+# docker compose up --build    -> whole system; open http://localhost:8501
+# Needs a .env with GEMINI_API_KEY (cp env.example .env). Passwords here are local-dev only.
+
+# in-network addresses for our own containers (override what's in .env, which is for running on the host)
+x-app-env: &app-env
+  PG_HOST: postgres
+  PG_PORT: "5432"
+  PG_DB: ${PG_DB:-rag}
+  PG_USER: ${PG_USER:-rag}
+  PG_PASSWORD: ${PG_PASSWORD:-rag}
+  KAFKA_BOOTSTRAP: kafka:19092
+  MINIO_ENDPOINT: http://minio:9000
+  MINIO_USER: ${MINIO_USER:-raguser}
+  MINIO_PASSWORD: ${MINIO_PASSWORD:-ragpassword123}
+
 services:
   kafka:
     image: apache/kafka:3.8.0
     container_name: rag-kafka
+    restart: unless-stopped
     ports:
       - "9092:9092"
     environment:
@@ -16,32 +32,75 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data   # on a volume, so queued uploads survive a container recreate
+    volumes:
+      - kafkadata:/var/lib/kafka/data
 
   postgres:
     image: pgvector/pgvector:pg16
     container_name: rag-postgres
+    restart: unless-stopped
     ports:
       - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_USER: rag
-      POSTGRES_PASSWORD: rag
-      POSTGRES_DB: rag
+      POSTGRES_USER: ${PG_USER:-rag}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-rag}
+      POSTGRES_DB: ${PG_DB:-rag}
     volumes:
       - pgdata:/var/lib/postgresql/data
 
   minio:
     image: cgr.dev/chainguard/minio:latest
     container_name: rag-minio
+    restart: unless-stopped
     command: server /data --console-address ":9001"
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     environment:
-      MINIO_ROOT_USER: raguser
-      MINIO_ROOT_PASSWORD: ragpassword123
+      MINIO_ROOT_USER: ${MINIO_USER:-raguser}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-ragpassword123}
     volumes:
       - miniodata:/data
 
+  # waits for postgres/minio/kafka, then creates tables, bucket and topic; exits when done
+  setup:
+    build: .
+    image: rag-app
+    container_name: rag-setup
+    command: ["python", "setup_db.py"]
+    environment: *app-env
+    depends_on: [postgres, minio, kafka]
+
+  worker:
+    build: .
+    image: rag-app
+    container_name: rag-worker
+    command: ["python", "worker.py"]
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  app:
+    build: .
+    image: rag-app
+    container_name: rag-app
+    command: ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    env_file: .env
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./samples:/app/samples:ro   # so upload.py can load the sample files
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
+  kafkadata:
   pgdata:
   miniodata:
