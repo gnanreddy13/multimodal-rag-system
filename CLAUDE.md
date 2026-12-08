@@ -149,6 +149,14 @@ Query: embed question -> top-k from pgvector -> Gemini writes answer with citati
   captions 0.529 / 0.609 / 0.511 / 0.457. Fix found: Gemini sometimes drops === PAGE k === markers ->
   common.MissingMarkers, extract.from_pdf re-OCRs that batch page by page. Collections vidore-docvqa and
   vidore-docvqa-captions still exist. Tests: 106 unit.
+- WebQA mixed benchmark (2026-12-08): eval/run_webqa.py (download / prepare / ingest / score / delete), M-BEIR
+  version on HF (mteb/mbeir_webqa_task1 text, task2 images+titles; WebQA is CC0), downloaded with the user's OK:
+  ~315 MB in eval/data/webqa/ (image file read with HTTP range requests: only 131 of 4,032 blocks of 1.7 MB).
+  Collection webqa (kept): 100 text questions (answers + 5,000 random snippets) + 100 image questions (162 answer
+  images + 38 others, each a docx with title + picture; user chose "with titles"), 5,401 files, 200 Gemini calls,
+  0 failed, 45 min. Hybrid: text hit@1 0.92 / recall@5 0.915, image hit@1 0.91 / recall@5 0.93; vector text 0.90,
+  image 0.86. Titles only (figure chunks ignored): image hit@1 0.86. Top hit is an image: 0% of text questions,
+  95% of image questions. Random distractors (M-BEIR dropped WebQA's hard negatives). Tests: 107 unit.
 
 ## Possible improvements (not started; recommended order)
 1. (done, see above)

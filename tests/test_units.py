@@ -471,6 +471,16 @@ class BenchmarkMetricTests(unittest.TestCase):
         self.assertAlmostEqual(s["mrr@10"], 1 / 6)
         self.assertEqual(scores([1, 2], {9})["mrr@10"], 0.0)
 
+    def test_webqa_rank_by_best_chunk(self):
+        from eval.run_webqa import rank
+
+        files = {"a.docx": "2:1", "b.txt": "1:5"}
+        chunks = [{"file": "a.docx", "content": "Figure 1 in the document: a red roof"},
+                  {"file": "b.txt", "content": "Snippet"}, {"file": "a.docx", "content": "Title of a"},
+                  {"file": "other.txt", "content": "not in the benchmark"}]
+        self.assertEqual(rank(chunks, files), ["2:1", "1:5"])
+        self.assertEqual(rank(chunks, files, figures=False), ["1:5", "2:1"])  # without Gemini's description
+
 
 class HashTests(unittest.TestCase):
     def test_same_content_same_hash(self):

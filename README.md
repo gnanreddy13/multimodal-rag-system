@@ -197,7 +197,7 @@ test and the evaluation need the infrastructure and a worker (the Docker stack o
 `worker.py`). None of them call Gemini.
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v   # 106 unit tests: chunking, end matter, type detection, upload limits, PDF/docx extraction, OCR and document pictures (fake Gemini), hashing, citation checks, follow-ups, collections, prompt injection
+.venv/bin/python -m unittest discover -s tests -v   # 107 unit tests: chunking, end matter, type detection, upload limits, PDF/docx extraction, OCR and document pictures (fake Gemini), hashing, citation checks, follow-ups, collections, prompt injection
 .venv/bin/python tests/integration_test.py          # 13 end-to-end tests: text/PDF/docx -> worker -> search, dedupe, rejected uploads, failures, retry, delete, keyword search, no-Gemini refusal, follow-up, collections
 .venv/bin/python eval/run_eval.py                   # retrieval quality on eval/questions.json (hybrid)
 .venv/bin/python eval/run_eval.py --mode vector     # same with vector search only, for comparison
@@ -392,6 +392,42 @@ image and stores Gemini's caption, collection `vidore-docvqa-captions`):
   without the `=== PAGE k ===` markers. The worker now OCRs those pages one at a time instead of
   failing the file.
 
+**Mixed text + image benchmark: WebQA.** `eval/run_webqa.py` uses WebQA (Wikipedia text snippets
+and Wikimedia Commons images; CC0) in the retrieval form of M-BEIR (`mteb/mbeir_webqa_task1` and
+`task2` on Hugging Face). Unlike SciFact, COCO and DocVQA, text and images are in one collection, as
+in our own sample set: image questions have to find images among thousands of text chunks, and text
+questions must not be pulled to images. In WebQA an image comes with its title (often the name of the
+place), so each image is uploaded as a small Word file with the title as text and the picture inside;
+the worker stores the title and Gemini's description of the picture.
+
+```bash
+.venv/bin/python -I eval/run_webqa.py download   # ~315 MB: questions, 81 MB of text, only the needed image blocks
+.venv/bin/python -I eval/run_webqa.py prepare    # 200 Word files (title + picture) + 5,201 text files
+.venv/bin/python -I eval/run_webqa.py ingest     # ~200 Gemini calls (one per picture), ~45 minutes
+.venv/bin/python -I eval/run_webqa.py            # vector vs hybrid, saved to eval/results/webqa-<timestamp>.json
+.venv/bin/python -I eval/run_webqa.py delete     # remove the collection again
+```
+
+Collection `webqa`: 100 text questions (their ~200 answer snippets + 5,000 random other snippets) and
+100 image questions (their 162 answer images + 38 other images), 5,401 files, all ingested
+(2026-12-08, 200 Gemini calls, none failed).
+
+| questions | search | recall@5 | nDCG@5 | MRR@10 | hit@1 |
+|---|---|---|---|---|---|
+| text | vector | 0.885 | 0.870 | 0.922 | 0.900 |
+| text | hybrid | 0.915 | 0.905 | 0.940 | 0.920 |
+| image | vector | 0.920 | 0.882 | 0.900 | 0.860 |
+| image | hybrid | 0.930 | 0.911 | 0.934 | 0.910 |
+| image, titles only (Gemini's descriptions ignored) | hybrid | 0.895 | 0.871 | 0.892 | 0.860 |
+
+- Mixed collection works: no text question had an image as its top hit, and 95% of the image
+  questions had an image on top (hybrid; 90% vector). Search 22–29 ms.
+- Hybrid is better than vector for both kinds of question here.
+- Gemini's picture descriptions add about 5 points of hit@1 over the titles alone: they answer
+  questions about what's in the picture ("Where was the Russia flag on the Soyuz TMA-03M rocket?").
+- Easier than the original WebQA: M-BEIR dropped WebQA's hand-picked look-alike distractors, so the
+  other files here are random.
+
 **Timings.** The worker logs each file's stages (`download · extract/caption · embed · store · total`)
 and stores them in `files.timings`. Every answer in the UI shows `embed · search · first words · gemini · total` ("first words" is
 when the streamed answer starts to appear).
@@ -429,7 +465,7 @@ pictures) are skipped and listed with their number of calls; add `--gemini` to i
 | `cleanup.py` | find and remove orphan rows, chunks and objects |
 | `reindex.py` | re-chunk and re-embed ingested files after a chunking change |
 | `tests/` | unit tests (`test_units.py`), end-to-end test (`integration_test.py`), test files built in memory (`fixtures.py`) |
-| `eval/` | own eval sets (`questions.json`, `followups.json`), `run_eval.py`, BEIR SciFact benchmark (`run_beir.py`), COCO image benchmark (`run_coco.py`), ViDoRe DocVQA scanned-page benchmark (`run_vidore.py`), data in `data/` (not in git), prompt-injection check, saved runs in `results/` |
+| `eval/` | own eval sets (`questions.json`, `followups.json`), `run_eval.py`, BEIR SciFact benchmark (`run_beir.py`), COCO image benchmark (`run_coco.py`), ViDoRe DocVQA scanned-page benchmark (`run_vidore.py`), WebQA mixed text + image benchmark (`run_webqa.py`), data in `data/` (not in git), prompt-injection check, saved runs in `results/` |
 | `scripts/` | early step-by-step experiment scripts (see `scripts/README.md`) |
 | `samples/` | sample files and their licenses (`samples/SOURCES.md`) |
 
