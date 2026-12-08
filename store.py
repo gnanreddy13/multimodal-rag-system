@@ -6,7 +6,7 @@ import re
 import psycopg
 from confluent_kafka import Producer
 
-from common import BUCKET, DB, DEFAULT_COLLECTION, KAFKA, TOPIC, s3_client
+from common import DB, DEFAULT_COLLECTION, KAFKA, TOPIC, s3_client
 
 STUCK_MINUTES = 5  # queued/processing longer than this can be retried
 
