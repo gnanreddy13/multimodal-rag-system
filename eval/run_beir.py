@@ -19,15 +19,15 @@
 #   MRR@10    : 1 / rank of the first relevant abstract
 #   hit@1     : share of claims whose top abstract is relevant
 import json
-import math
 import os
 import statistics
 import sys
-import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "eval"))
 
+from bench import delete_collection, ingest, modes, ndcg, save, status_counts  # noqa: E402
 from common import CHUNKING, CHUNK_OVERLAP, CHUNK_WORDS, Timer, embed  # noqa: E402
 from query import retrieve  # noqa: E402
 from store import connect  # noqa: E402
@@ -58,55 +58,9 @@ def load():
     return corpus, queries, qrels
 
 
-def status_counts():
+def chunk_count():
     with connect() as conn:
-        return dict(conn.execute(
-            "SELECT status, count(*) FROM files WHERE collection = %s GROUP BY status", (COLLECTION,)
-        ).fetchall())
-
-
-def ingest(corpus):
-    from upload import ensure_bucket, upload_bytes
-
-    ensure_bucket()
-    start = time.time()
-    results = {}
-    for i, doc in enumerate(corpus, 1):
-        text = f"{doc['title']}\n\n{doc['text']}".strip()
-        _, result = upload_bytes(text.encode("utf-8"), f"{doc['_id']}.txt", COLLECTION)
-        results[result] = results.get(result, 0) + 1
-        if i % 500 == 0:
-            print(f"uploaded {i}/{len(corpus)}")
-    print("upload results:", results, f"({time.time() - start:.0f} s)")
-    print("waiting for the worker...")
-    while True:
-        counts = status_counts()
-        busy = counts.get("queued", 0) + counts.get("processing", 0)
-        print(f"  done {counts.get('done', 0)}, failed {counts.get('failed', 0)}, waiting {busy}")
-        if not busy:
-            break
-        time.sleep(10)
-    with connect() as conn:
-        chunks = conn.execute("SELECT count(*) FROM chunks WHERE collection = %s", (COLLECTION,)).fetchone()[0]
-    print(f"ingested in {time.time() - start:.0f} s: {chunks} chunks")
-
-
-def delete():
-    from store import delete_file
-
-    with connect() as conn:
-        ids = [r[0] for r in conn.execute("SELECT file_id FROM files WHERE collection = %s", (COLLECTION,))]
-    for i, fid in enumerate(ids, 1):
-        delete_file(fid)
-        if i % 1000 == 0:
-            print(f"deleted {i}/{len(ids)}")
-    print(f"collection {COLLECTION} removed ({len(ids)} files)")
-
-
-def ndcg(ranked, relevant, k=TOP):
-    dcg = sum(1 / math.log2(i + 2) for i, d in enumerate(ranked[:k]) if d in relevant)
-    ideal = sum(1 / math.log2(i + 2) for i in range(min(len(relevant), k)))
-    return dcg / ideal
+        return conn.execute("SELECT count(*) FROM chunks WHERE collection = %s", (COLLECTION,)).fetchone()[0]
 
 
 def evaluate(mode, queries, qrels):
@@ -118,7 +72,7 @@ def evaluate(mode, queries, qrels):
         first = next((i + 1 for i, d in enumerate(ranked) if d in relevant), None)
         rows.append({
             "id": qid,
-            "ndcg@10": ndcg(ranked, relevant),
+            "ndcg@10": ndcg(ranked, relevant, TOP),
             "recall@10": len(relevant & set(ranked)) / len(relevant),
             "mrr@10": 1 / first if first else 0.0,
             "hit@1": 1.0 if first == 1 else 0.0,
@@ -132,39 +86,34 @@ def evaluate(mode, queries, qrels):
 
 def main():
     if "delete" in sys.argv[1:]:
-        delete()
-        return
+        return delete_collection(COLLECTION)
     corpus, queries, qrels = load()
     if "ingest" in sys.argv[1:]:
-        ingest(corpus)
+        docs = ((f"{d['_id']}.txt", f"{d['title']}\n\n{d['text']}".strip().encode("utf-8")) for d in corpus)
+        ingest(docs, COLLECTION, "no Gemini, ~2 minutes", poll=10)
+        print(f"{chunk_count()} chunks")
         return
 
-    counts = status_counts()
+    counts = status_counts(COLLECTION)
     if counts.get("done", 0) < len(corpus):
         sys.exit(f"collection {COLLECTION} has {counts.get('done', 0)}/{len(corpus)} abstracts ingested "
                  f"(failed: {counts.get('failed', 0)}). Run: python eval/run_beir.py ingest")
 
-    modes = [sys.argv[sys.argv.index("--mode") + 1]] if "--mode" in sys.argv else ["vector", "hybrid"]
     embed(["warm up"])
     results = {}
-    for mode in modes:
+    for mode in modes():
         summary, rows = evaluate(mode, queries, qrels)
         results[mode] = {"summary": summary, "queries": rows}
         print(f"{mode:7} nDCG@10 {summary['ndcg@10']:.3f}  recall@10 {summary['recall@10']:.3f}  "
               f"MRR@10 {summary['mrr@10']:.3f}  hit@1 {summary['hit@1']:.3f}  "
               f"latency {summary['latency_ms_mean']} ms (p95 {summary['latency_ms_p95']} ms)")
 
-    with connect() as conn:
-        chunks = conn.execute("SELECT count(*) FROM chunks WHERE collection = %s", (COLLECTION,)).fetchone()[0]
+    chunks = chunk_count()
     config = {"dataset": "BEIR SciFact (test split)", "documents": len(corpus), "queries": len(qrels),
               "chunks": chunks, "chunking": CHUNKING, "chunk_words": CHUNK_WORDS, "chunk_overlap": CHUNK_OVERLAP,
               "chunks_fetched": CHUNKS_FETCHED, "embedding_model": "all-MiniLM-L6-v2"}
     print(f"{len(qrels)} claims, {len(corpus)} abstracts, {chunks} chunks")
-    if "--no-save" not in sys.argv:
-        path = os.path.join(ROOT, "eval", "results", time.strftime("beir-%Y%m%d-%H%M%S") + ".json")
-        with open(path, "w") as f:
-            json.dump({"config": config, "results": results}, f, indent=2)
-        print(f"saved {os.path.relpath(path, ROOT)}")
+    save("beir", config, results)
 
 
 if __name__ == "__main__":

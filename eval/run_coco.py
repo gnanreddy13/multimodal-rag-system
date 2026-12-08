@@ -17,20 +17,19 @@
 # Bigger collections are harder (more look-alike images), so the same descriptions are also scored against
 # only the first 50 and 100 images; that shows the trend without more Gemini calls. In hybrid mode a search
 # returns at most 40 results, so an image ranked below that counts as not found in the smaller subsets too.
-import json
 import os
 import re
 import statistics
 import sys
-import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "eval"))
 
+from bench import delete_collection, filenames, files_in, ingest, modes, save, status_counts  # noqa: E402
 from common import Timer, embed  # noqa: E402
 from query import retrieve  # noqa: E402
-from store import connect  # noqa: E402
 
 DATA = os.path.join(ROOT, "eval", "data", "coco")
 IMAGES = os.path.join(DATA, "images")
@@ -76,47 +75,6 @@ def download(images):
     print(f"done: {len(os.listdir(IMAGES))} images in eval/data/coco/images ({total / 1e6:.1f} MB new)")
 
 
-def status_counts():
-    with connect() as conn:
-        return dict(conn.execute(
-            "SELECT status, count(*) FROM files WHERE collection = %s GROUP BY status", (COLLECTION,)
-        ).fetchall())
-
-
-def ingest(images):
-    from upload import ensure_bucket, upload_bytes
-
-    ensure_bucket()
-    start = time.time()
-    results = {}
-    for img in images:
-        with open(os.path.join(IMAGES, img["name"]), "rb") as f:
-            _, result = upload_bytes(f.read(), img["name"], COLLECTION)
-        results[result] = results.get(result, 0) + 1
-    print("upload results:", results)
-    print("waiting for the worker (one Gemini caption per image, a few seconds each)...")
-    while True:
-        counts = status_counts()
-        busy = counts.get("queued", 0) + counts.get("processing", 0)
-        print(f"  done {counts.get('done', 0)}, failed {counts.get('failed', 0)}, waiting {busy}", flush=True)
-        if not busy:
-            break
-        time.sleep(15)
-    print(f"finished in {time.time() - start:.0f} s")
-    if counts.get("failed"):
-        print("some images failed (often the Gemini rate limit): retry them in the UI, or run ingest again later")
-
-
-def delete():
-    from store import delete_file
-
-    with connect() as conn:
-        ids = [r[0] for r in conn.execute("SELECT file_id FROM files WHERE collection = %s", (COLLECTION,))]
-    for fid in ids:
-        delete_file(fid)
-    print(f"collection {COLLECTION} removed ({len(ids)} files)")
-
-
 def evaluate(mode, images):
     """Rank of each description's image, among all 200 and among the first 50 / 100."""
     order = {img["name"]: i for i, img in enumerate(images)}  # position in the dataset: subset membership
@@ -151,32 +109,27 @@ def evaluate(mode, images):
 
 def main():
     if "delete" in sys.argv[1:]:
-        delete()
-        return
+        return delete_collection(COLLECTION)
     images = load()
     if "download" in sys.argv[1:]:
         download(images)
         return
     if "ingest" in sys.argv[1:]:
-        ingest(images)
-        return
+        return ingest(files_in(IMAGES, [i["name"] for i in images]), COLLECTION, "one Gemini caption per image")
 
-    counts = status_counts()
+    counts = status_counts(COLLECTION)
     if counts.get("queued", 0) + counts.get("processing", 0) or not counts.get("done"):
         sys.exit(f"collection {COLLECTION}: {counts}. Run: python eval/run_coco.py ingest (and wait for the worker)")
     # images Gemini couldn't caption (e.g. blocked by its safety filter) can't be found; leave them out
-    with connect() as conn:
-        done = {r[0] for r in conn.execute(
-            "SELECT filename FROM files WHERE collection = %s AND status = 'done'", (COLLECTION,))}
+    done = set(filenames(COLLECTION))
     excluded = [i["name"] for i in images if i["name"] not in done]
     if excluded:
         print(f"left out (not captioned): {', '.join(excluded)}")
     images = [i for i in images if i["name"] in done]
 
-    modes = [sys.argv[sys.argv.index("--mode") + 1]] if "--mode" in sys.argv else ["vector", "hybrid"]
     embed(["warm up"])
     results = {}
-    for mode in modes:
+    for mode in modes():
         summary, rows = evaluate(mode, images)
         results[mode] = {"summary": summary, "queries": rows}
         print(f"{mode}:")
@@ -190,11 +143,7 @@ def main():
               "excluded_not_captioned": excluded,
               "queries": sum(len(i["sentences"]) for i in images), "image_search": "Gemini caption -> MiniLM",
               "embedding_model": "all-MiniLM-L6-v2"}
-    if "--no-save" not in sys.argv:
-        path = os.path.join(ROOT, "eval", "results", time.strftime("coco-%Y%m%d-%H%M%S") + ".json")
-        with open(path, "w") as f:
-            json.dump({"config": config, "results": results}, f, indent=2)
-        print(f"saved {os.path.relpath(path, ROOT)}")
+    save("coco", config, results)
 
 
 if __name__ == "__main__":

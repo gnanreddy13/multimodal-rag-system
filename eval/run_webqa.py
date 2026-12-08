@@ -34,8 +34,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 from common import Timer, embed  # noqa: E402
 from query import retrieve  # noqa: E402
-from run_vidore import scores, status_counts, summarize  # noqa: E402
-from store import connect  # noqa: E402
+from bench import delete_collection, filenames, files_in, ingest, save, scores, status_counts, summarize  # noqa: E402
 
 DATA = os.path.join(ROOT, "eval", "data", "webqa")
 DOCS = os.path.join(DATA, "files")
@@ -262,31 +261,6 @@ def load_layout():
         return json.load(f)
 
 
-def ingest(layout):
-    from upload import ensure_bucket, upload_bytes
-
-    ensure_bucket()
-    start = time.time()
-    results = {}
-    # text first (no Gemini, fast), then the Word files (one Gemini call each)
-    for name in sorted(layout["files"], key=lambda n: (n.endswith(".docx"), n)):
-        with open(os.path.join(DOCS, name), "rb") as f:
-            _, result = upload_bytes(f.read(), name, COLLECTION)
-        results[result] = results.get(result, 0) + 1
-    print("upload results:", results)
-    print("waiting for the worker (text files are quick, each Word file is one Gemini call)...")
-    while True:
-        counts = status_counts(COLLECTION)
-        busy = counts.get("queued", 0) + counts.get("processing", 0)
-        print(f"  done {counts.get('done', 0)}, failed {counts.get('failed', 0)}, waiting {busy}", flush=True)
-        if not busy:
-            break
-        time.sleep(30)
-    print(f"finished in {time.time() - start:.0f} s")
-    if counts.get("failed"):
-        print("some files failed (often Gemini's limits): run ingest again later to retry them")
-
-
 def rank(chunks, files, figures=True):
     """Corpus ids in order of their best chunk. figures=False ignores Gemini's picture descriptions."""
     ranked = []
@@ -321,16 +295,6 @@ def print_line(label, s):
           f"hit@1 {s['hit@1']:.3f}  ({s['questions']} questions)")
 
 
-def delete():
-    from store import delete_file
-
-    with connect() as conn:
-        ids = [r[0] for r in conn.execute("SELECT file_id FROM files WHERE collection = %s", (COLLECTION,))]
-    for fid in ids:
-        delete_file(fid)
-    print(f"collection {COLLECTION} removed ({len(ids)} files)")
-
-
 def main():
     args = sys.argv[1:]
     if "download" in args:
@@ -338,17 +302,18 @@ def main():
     if "prepare" in args:
         return prepare()
     if "delete" in args:
-        return delete()
+        return delete_collection(COLLECTION)
     layout = load_layout()
     if "ingest" in args:
-        return ingest(layout)
+        # text first (no Gemini, fast), then the Word files (one Gemini call each)
+        names = sorted(layout["files"], key=lambda n: (n.endswith(".docx"), n))
+        return ingest(files_in(DOCS, names), COLLECTION, "text files are quick, each Word file is one Gemini call",
+                      poll=30)
 
     counts = status_counts(COLLECTION)
     if counts.get("queued", 0) + counts.get("processing", 0) or not counts.get("done"):
         sys.exit(f"collection {COLLECTION}: {counts}. Run: python -I eval/run_webqa.py ingest (and wait)")
-    with connect() as conn:
-        failed = [r[0] for r in conn.execute(
-            "SELECT filename FROM files WHERE collection = %s AND status <> 'done'", (COLLECTION,))]
+    failed = filenames(COLLECTION, done=False)
     if failed:
         print(f"not ingested ({len(failed)}): {', '.join(failed[:10])}{' ...' if len(failed) > 10 else ''}")
     embed(["warm up"])
@@ -372,11 +337,7 @@ def main():
     config = {"dataset": "WebQA (M-BEIR tasks 1 and 2, mteb/mbeir_webqa_task1/2)", "seed": SEED,
               "files": len(layout["files"]), "questions": len(layout["questions"]), "failed_files": failed,
               "chunks_fetched": CHUNKS_FETCHED, "embedding_model": "all-MiniLM-L6-v2"}
-    if "--no-save" not in args:
-        path = os.path.join(ROOT, "eval", "results", time.strftime("webqa-%Y%m%d-%H%M%S") + ".json")
-        with open(path, "w") as f:
-            json.dump({"config": config, "results": results}, f, indent=2)
-        print(f"saved {os.path.relpath(path, ROOT)}")
+    save("webqa", config, results)
 
 
 if __name__ == "__main__":

@@ -197,7 +197,7 @@ test and the evaluation need the infrastructure and a worker (the Docker stack o
 `worker.py`). None of them call Gemini.
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -v   # 107 unit tests: chunking, end matter, type detection, upload limits, PDF/docx extraction, OCR and document pictures (fake Gemini), hashing, citation checks, follow-ups, collections, prompt injection
+.venv/bin/python -m unittest discover -s tests -v   # 110 unit tests: chunking, end matter, type detection, upload limits, PDF/docx extraction, OCR and document pictures (fake Gemini), Gemini retries, hashing, citation checks, follow-ups, collections, prompt injection
 .venv/bin/python tests/integration_test.py          # 13 end-to-end tests: text/PDF/docx -> worker -> search, dedupe, rejected uploads, failures, retry, delete, keyword search, no-Gemini refusal, follow-up, collections
 .venv/bin/python eval/run_eval.py                   # retrieval quality on eval/questions.json (hybrid)
 .venv/bin/python eval/run_eval.py --mode vector     # same with vector search only, for comparison
@@ -465,7 +465,7 @@ pictures) are skipped and listed with their number of calls; add `--gemini` to i
 | `cleanup.py` | find and remove orphan rows, chunks and objects |
 | `reindex.py` | re-chunk and re-embed ingested files after a chunking change |
 | `tests/` | unit tests (`test_units.py`), end-to-end test (`integration_test.py`), test files built in memory (`fixtures.py`) |
-| `eval/` | own eval sets (`questions.json`, `followups.json`), `run_eval.py`, BEIR SciFact benchmark (`run_beir.py`), COCO image benchmark (`run_coco.py`), ViDoRe DocVQA scanned-page benchmark (`run_vidore.py`), WebQA mixed text + image benchmark (`run_webqa.py`), data in `data/` (not in git), prompt-injection check, saved runs in `results/` |
+| `eval/` | own eval sets (`questions.json`, `followups.json`), `run_eval.py`, BEIR SciFact benchmark (`run_beir.py`), COCO image benchmark (`run_coco.py`), ViDoRe DocVQA scanned-page benchmark (`run_vidore.py`), WebQA mixed text + image benchmark (`run_webqa.py`), helpers they share (`bench.py`: upload and wait, delete, metrics), data in `data/` (not in git), prompt-injection check, saved runs in `results/` |
 | `scripts/` | early step-by-step experiment scripts (see `scripts/README.md`) |
 | `samples/` | sample files and their licenses (`samples/SOURCES.md`) |
 

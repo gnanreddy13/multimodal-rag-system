@@ -24,15 +24,16 @@
 # limited to those 50 pages and (b) the 50 pages uploaded as plain images (a 2-3 sentence Gemini caption each).
 import io
 import json
-import math
 import os
-import statistics
 import sys
-import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "eval"))
 
+from bench import (  # noqa: E402
+    delete_collection, filenames, files_in, ingest, save, scores, status_counts, summarize,
+)
 from common import Timer, embed  # noqa: E402
 from query import retrieve  # noqa: E402
 from store import connect  # noqa: E402
@@ -122,72 +123,6 @@ def prepare():
           f"{len(layout['images'])} images in {os.path.relpath(IMAGES, ROOT)}")
 
 
-def status_counts(collection):
-    with connect() as conn:
-        return dict(conn.execute(
-            "SELECT status, count(*) FROM files WHERE collection = %s GROUP BY status", (collection,)
-        ).fetchall())
-
-
-def ingest(folder, names, collection, what):
-    from upload import ensure_bucket, upload_bytes
-
-    ensure_bucket()
-    start = time.time()
-    results = {}
-    for name in names:
-        with open(os.path.join(folder, name), "rb") as f:
-            _, result = upload_bytes(f.read(), name, collection)
-        results[result] = results.get(result, 0) + 1
-    print("upload results:", results)
-    print(f"waiting for the worker ({what}, a few seconds per Gemini call)...")
-    while True:
-        counts = status_counts(collection)
-        busy = counts.get("queued", 0) + counts.get("processing", 0)
-        print(f"  done {counts.get('done', 0)}, failed {counts.get('failed', 0)}, waiting {busy}", flush=True)
-        if not busy:
-            break
-        time.sleep(15)
-    print(f"finished in {time.time() - start:.0f} s")
-    if counts.get("failed"):
-        print("some files failed (often the Gemini rate limit): retry them in the UI, or run ingest again later")
-
-
-def delete():
-    from store import delete_file
-
-    for collection in (COLLECTION, CAPTIONS):
-        with connect() as conn:
-            ids = [r[0] for r in conn.execute("SELECT file_id FROM files WHERE collection = %s", (collection,))]
-        for fid in ids:
-            delete_file(fid)
-        print(f"collection {collection} removed ({len(ids)} files)")
-
-
-def ndcg(ranked, relevant, k):
-    dcg = sum(1 / math.log2(i + 2) for i, d in enumerate(ranked[:k]) if d in relevant)
-    ideal = sum(1 / math.log2(i + 2) for i in range(min(len(relevant), k)))
-    return dcg / ideal
-
-
-def scores(ranked, relevant):
-    first = next((i + 1 for i, d in enumerate(ranked) if d in relevant), None)
-    return {
-        "ndcg@5": ndcg(ranked, relevant, 5),
-        "recall@5": len(relevant & set(ranked[:5])) / len(relevant),
-        "mrr@10": 1 / first if first and first <= TOP else 0.0,
-        "hit@1": 1.0 if first == 1 else 0.0,
-    }
-
-
-def summarize(rows):
-    s = {m: round(statistics.mean(r[m] for r in rows), 4) for m in ("ndcg@5", "recall@5", "mrr@10", "hit@1")}
-    s["questions"] = len(rows)
-    if "ms" in rows[0]:
-        s["latency_ms_mean"] = round(statistics.mean(r["ms"] for r in rows), 1)
-    return s
-
-
 def evaluate(collection, to_page, questions, keep=None):
     """Rank pages for each question. to_page(chunk) -> corpus id or None; keep: only these corpus ids count."""
     rows = []
@@ -206,28 +141,28 @@ def print_line(label, s):
 
 def main():
     if "delete" in sys.argv[1:]:
-        delete()
+        for collection in (COLLECTION, CAPTIONS):
+            delete_collection(collection)
         return
     if "prepare" in sys.argv[1:]:
         prepare()
         return
     layout, pages, images = load_layout()
     if "ingest" in sys.argv[1:]:
-        ingest(PDFS, sorted({p["file"] for p in layout["pages"]}), COLLECTION, "Gemini OCR, 5 pages per call")
-        return
+        names = sorted({p["file"] for p in layout["pages"]})
+        return ingest(files_in(PDFS, names), COLLECTION, "Gemini OCR, 5 pages per call")
     if "ingest-captions" in sys.argv[1:]:
-        ingest(IMAGES, [i["file"] for i in layout["images"]], CAPTIONS, "one Gemini caption per image")
-        return
+        names = [i["file"] for i in layout["images"]]
+        return ingest(files_in(IMAGES, names), CAPTIONS, "one Gemini caption per image")
 
     counts = status_counts(COLLECTION)
     if counts.get("queued", 0) + counts.get("processing", 0) or not counts.get("done"):
         sys.exit(f"collection {COLLECTION}: {counts}. Run: python -I eval/run_vidore.py ingest (and wait)")
     with connect() as conn:
-        failed = [r[0] for r in conn.execute(
-            "SELECT filename FROM files WHERE collection = %s AND status <> 'done'", (COLLECTION,))]
         stored = {(f, p) for f, p in conn.execute(
             "SELECT DISTINCT f.filename, c.page FROM chunks c JOIN files f USING (file_id) WHERE f.collection = %s",
             (COLLECTION,))}
+    failed = filenames(COLLECTION, done=False)
     if failed:
         print(f"not ingested (failed): {', '.join(failed)}")
     missing = [cid for key, cid in pages.items() if key not in stored]
@@ -264,11 +199,7 @@ def main():
     config = {"dataset": "ViDoRe DocVQA (vidore/docvqa_test_subsampled_beir)", "pages": len(pages),
               "questions": len(questions), "pages_per_pdf": PAGES_PER_PDF, "chunks_fetched": CHUNKS_FETCHED,
               "pages_without_text": len(missing), "failed_files": failed, "embedding_model": "all-MiniLM-L6-v2"}
-    if "--no-save" not in sys.argv:
-        path = os.path.join(ROOT, "eval", "results", time.strftime("vidore-%Y%m%d-%H%M%S") + ".json")
-        with open(path, "w") as f:
-            json.dump({"config": config, "results": results}, f, indent=2)
-        print(f"saved {os.path.relpath(path, ROOT)}")
+    save("vidore", config, results)
 
 
 if __name__ == "__main__":

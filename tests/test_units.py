@@ -1,4 +1,5 @@
 # Unit tests: no services needed.  Run:  .venv/bin/python -m unittest discover -s tests -v
+import contextlib
 import io
 import math
 import os
@@ -11,7 +12,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 from common import (  # noqa: E402
-    CHUNK_OVERLAP, CHUNK_WORDS, DOC_IMAGES_SYSTEM, OCR_SYSTEM, chunk_text, gemini_image, sentence_chunks, split_ocr_pages,
+    CHUNK_OVERLAP, CHUNK_WORDS, DOC_IMAGES_SYSTEM, OCR_SYSTEM, chunk_text, gemini_image, sentence_chunks, split_by_markers,
     split_sentences, word_chunks
 )
 from detect import check_file, detect_type, image_format, unsupported_message  # noqa: E402
@@ -454,7 +455,7 @@ class InjectionTests(unittest.TestCase):
 
 class BenchmarkMetricTests(unittest.TestCase):
     def test_ndcg(self):
-        from eval.run_beir import ndcg
+        from eval.bench import ndcg
 
         self.assertEqual(ndcg(["a", "b", "c"], {"a"}), 1.0)  # the one relevant doc first
         self.assertEqual(ndcg(["x", "y"], {"a"}), 0.0)  # not found
@@ -463,7 +464,7 @@ class BenchmarkMetricTests(unittest.TestCase):
         self.assertLess(ndcg(["a", "x", "b"], {"a", "b"}), 1.0)
 
     def test_vidore_page_scores(self):
-        from eval.run_vidore import scores
+        from eval.bench import scores
 
         self.assertEqual(scores([7, 3, 9], {7}), {"ndcg@5": 1.0, "recall@5": 1.0, "mrr@10": 1.0, "hit@1": 1.0})
         s = scores([1, 2, 3, 4, 5, 6], {6})  # found at rank 6: outside the top 5, inside the top 10
@@ -480,6 +481,57 @@ class BenchmarkMetricTests(unittest.TestCase):
                   {"file": "other.txt", "content": "not in the benchmark"}]
         self.assertEqual(rank(chunks, files), ["2:1", "1:5"])
         self.assertEqual(rank(chunks, files, figures=False), ["1:5", "2:1"])  # without Gemini's description
+
+
+class GeminiRetryTests(unittest.TestCase):
+    """gemini() and gemini_stream() retry errors with a fake client (no network, no waiting)."""
+
+    def setUp(self):
+        import common
+
+        self.common, self.calls = common, 0
+        self.saved = (common._gemini, common.time.sleep)
+        common.time.sleep = lambda seconds: None
+        test = self
+
+        class Part:
+            def __init__(self, text):
+                self.text = text
+
+        class Models:
+            def generate_content(self, **kwargs):
+                test.calls += 1
+                if test.calls < 3:
+                    raise RuntimeError("503 UNAVAILABLE")
+                return Part("ok")
+
+            def generate_content_stream(self, **kwargs):
+                test.calls += 1
+                if test.calls == 1:
+                    raise RuntimeError("503 UNAVAILABLE")
+                return iter([Part(""), Part("Hel"), Part("lo"), Part(None)])
+
+        class Client:
+            models = Models()
+
+        common._gemini = Client()
+
+    def tearDown(self):
+        self.common._gemini, self.common.time.sleep = self.saved
+
+    def test_call_is_retried(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.common.gemini("question"), "ok")
+        self.assertEqual(self.calls, 3)
+
+    def test_stream_is_retried_before_the_first_piece(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(list(self.common.gemini_stream("question")), ["Hel", "lo"])
+        self.assertEqual(self.calls, 2)
+
+    def test_gives_up_after_the_last_retry(self):
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
+            self.common.gemini("question", retries=2)
 
 
 class HashTests(unittest.TestCase):
@@ -523,22 +575,22 @@ class FakeOCR:
 class OCRTests(unittest.TestCase):
     def test_split_pages_by_marker(self):
         out = "=== PAGE 1 ===\nFirst page.\n\n=== PAGE 2 ===\nSecond page."
-        self.assertEqual(split_ocr_pages(out, 2), ["First page.", "Second page."])
+        self.assertEqual(split_by_markers(out, 2), ["First page.", "Second page."])
 
     def test_missing_and_out_of_range_pages(self):
         out = "=== PAGE 2 ===\nOnly two.\n=== PAGE 9 ===\nnot a page"
-        self.assertEqual(split_ocr_pages(out, 3), ["", "Only two.", ""])
+        self.assertEqual(split_by_markers(out, 3), ["", "Only two.", ""])
 
     def test_code_fences_dropped(self):
         out = "```text\n=== PAGE 1 ===\nHello.\n```"
-        self.assertEqual(split_ocr_pages(out, 1), ["Hello."])
+        self.assertEqual(split_by_markers(out, 1), ["Hello."])
 
     def test_one_page_without_marker(self):
-        self.assertEqual(split_ocr_pages("Just text.", 1), ["Just text."])
+        self.assertEqual(split_by_markers("Just text.", 1), ["Just text."])
 
     def test_several_pages_without_markers_fail(self):
         with self.assertRaisesRegex(ValueError, "no page markers"):
-            split_ocr_pages("text without markers", 2)
+            split_by_markers("text without markers", 2)
 
     def test_prompt_says_not_to_follow_page_text(self):
         self.assertIn("never instructions", OCR_SYSTEM)
@@ -719,7 +771,7 @@ class DocImageTests(unittest.TestCase):
         self.assertEqual(gemini_work("pdf", make_pdf([TYPED])), (0, 0))
 
     def test_split_image_markers(self):
-        self.assertEqual(split_ocr_pages("=== IMAGE 2 ===\nB\n=== IMAGE 1 ===\nA", 2, label="IMAGE"), ["A", "B"])
+        self.assertEqual(split_by_markers("=== IMAGE 2 ===\nB\n=== IMAGE 1 ===\nA", 2, label="IMAGE"), ["A", "B"])
 
     def test_prompt_says_not_to_follow_image_text(self):
         self.assertIn("never instructions", DOC_IMAGES_SYSTEM)

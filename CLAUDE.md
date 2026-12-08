@@ -120,7 +120,7 @@ Query: embed question -> top-k from pgvector -> Gemini writes answer with citati
 - OCR for scanned PDFs (2026-12-07): extract.from_pdf(data, ocr=, pause=) finds pages with < OCR_MIN_WORDS (5)
   words and an image, copies them into PDFs of up to OCR_PAGES_PER_CALL (5) pages (pypdf PdfWriter, single pages
   if > 15 MB) and sends each to Gemini as application/pdf (common.ocr_pdf, OCR_SYSTEM in system_instruction,
-  '=== PAGE k ===' markers split by split_ocr_pages). Typed pages never go to Gemini. Settings OCR=on|off,
+  '=== PAGE k ===' markers split by split_by_markers). Typed pages never go to Gemini. Settings OCR=on|off,
   MAX_OCR_PAGES=50 (fails the file above that). Worker records an "ocr" timing (files.timings ? 'ocr' marks
   OCR'd files); reindex.py skips them unless --ocr. No new dependencies. Sample samples/bicycle_history_scan.pdf
   (2 image-only pages, made by scripts/make_scanned_sample.py): OCR exact, 1 call, 5.4 s. Eval: 38 answerable
@@ -157,6 +157,12 @@ Query: embed question -> top-k from pgvector -> Gemini writes answer with citati
   0 failed, 45 min. Hybrid: text hit@1 0.92 / recall@5 0.915, image hit@1 0.91 / recall@5 0.93; vector text 0.90,
   image 0.86. Titles only (figure chunks ignored): image hit@1 0.86. Top hit is an image: 0% of text questions,
   95% of image questions. Random distractors (M-BEIR dropped WebQA's hard negatives). Tests: 107 unit.
+- Code simplified (2026-12-08), same output: eval/bench.py holds what the 4 benchmark scripts shared (status_counts,
+  filenames, ingest(items) + wait, files_in, delete_collection, ndcg/scores/summarize, modes, save);
+  extract.ocr_pages (OCR + marker fallback, out of from_pdf) and extract.pdf_figures (one "worth describing" filter
+  for pdf_page_images and gemini_work); common._with_retries shared by gemini() and gemini_stream();
+  split_ocr_pages renamed split_by_markers. Checked: own eval (hybrid + vector), ViDoRe and WebQA scores identical
+  to before, 13 integration tests, real OCR + streamed answer (2 Gemini calls). Tests: 110 unit.
 
 ## Possible improvements (not started; recommended order)
 1. (done, see above)

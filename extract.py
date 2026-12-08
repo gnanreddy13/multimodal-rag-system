@@ -55,15 +55,19 @@ def pdf_image_objects(obj, depth=0, seen=None):
             yield from pdf_image_objects(x, depth + 1, seen)
 
 
+def pdf_figures(page):
+    """The image objects on a PDF page worth describing (size read from the PDF, nothing decoded)."""
+    for x in pdf_image_objects(page):
+        if not x.get("/ImageMask") and worth_describing(int(x.get("/Width", 0)), int(x.get("/Height", 0))):
+            yield x
+
+
 def pdf_page_images(page):
-    """[(bytes, mime)] for the images on a PDF page worth describing. Sizes are read from the PDF before
-    anything is decoded; images that can't be decoded are skipped."""
+    """[(bytes, mime)] for the images on a PDF page worth describing; ones that can't be decoded are skipped."""
     from pypdf.generic._image_xobject import _xobj_to_image  # pypdf's own decoder (pinned pypdf version)
 
     images = []
-    for x in pdf_image_objects(page):
-        if x.get("/ImageMask") or not worth_describing(int(x.get("/Width", 0)), int(x.get("/Height", 0))):
-            continue
+    for x in pdf_figures(page):
         try:
             ext, data, img = _xobj_to_image(x)
             images.append(for_gemini(img, data if ext == ".jpg" else None))
@@ -208,6 +212,27 @@ def ocr_batches(reader, indexes):
             yield batch, data
 
 
+def ocr_pages(reader, scanned, ocr, pause=0):
+    """{page index: text} for the scanned pages, read by ocr() a few pages per call."""
+    if len(scanned) > MAX_OCR_PAGES:
+        raise ValueError(f"PDF has {len(scanned)} scanned pages, the OCR limit is {MAX_OCR_PAGES}")
+    texts = {}
+    for n, (batch, pdf) in enumerate(ocr_batches(reader, scanned)):
+        if n and pause:
+            time.sleep(pause)
+        try:
+            texts.update(zip(batch, ocr(pdf, len(batch))))
+        except MissingMarkers:
+            if len(batch) == 1:
+                raise
+            # Gemini sometimes drops the page markers: read these pages one at a time instead
+            for i in batch:
+                if pause:
+                    time.sleep(pause)
+                texts[i] = ocr(next(ocr_batches(reader, [i]))[1], 1)[0]
+    return texts
+
+
 def from_pdf(data, ocr=None, describe=None, pause=0):
     """One set of chunks per page, so every chunk knows its page number (chunks never span pages).
     ocr: function(pdf bytes, page count) -> page texts, used for scanned pages (no text layer);
@@ -226,24 +251,8 @@ def from_pdf(data, ocr=None, describe=None, pause=0):
         texts = [page.extract_text() or "" for page in reader.pages]
         scanned = [i for i, (text, page) in enumerate(zip(texts, reader.pages)) if needs_ocr(text, page)]
         if scanned and ocr:
-            if len(scanned) > MAX_OCR_PAGES:
-                raise ValueError(f"PDF has {len(scanned)} scanned pages, the OCR limit is {MAX_OCR_PAGES}")
-            for n, (batch, pdf) in enumerate(ocr_batches(reader, scanned)):
-                if n and pause:
-                    time.sleep(pause)
-                try:
-                    results = list(zip(batch, ocr(pdf, len(batch))))
-                except MissingMarkers:
-                    if len(batch) == 1:
-                        raise
-                    # Gemini sometimes drops the page markers: read these pages one at a time instead
-                    results = []
-                    for i in batch:
-                        if pause:
-                            time.sleep(pause)
-                        results.append((i, ocr(next(ocr_batches(reader, [i]))[1], 1)[0]))
-                for i, text in results:
-                    texts[i] = text
+            for i, text in ocr_pages(reader, scanned, ocr, pause).items():
+                texts[i] = text
         pages = strip_end_matter(texts)
         pieces = []
         for number, text in enumerate(pages, start=1):
@@ -310,10 +319,9 @@ def gemini_work(kind, data):
             if needs_ocr(page.extract_text() or "", page):
                 scanned += 1
                 continue
-            for x in pdf_image_objects(page):
-                if not x.get("/ImageMask") and worth_describing(int(x.get("/Width", 0)), int(x.get("/Height", 0))):
-                    ref = x.indirect_reference
-                    images.add((ref.idnum, ref.generation) if ref else id(x))
+            for x in pdf_figures(page):
+                ref = x.indirect_reference
+                images.add((ref.idnum, ref.generation) if ref else id(x))
         return scanned, min(len(images), MAX_DOC_IMAGES)
     if kind == "docx":
         with zipfile.ZipFile(io.BytesIO(data)) as z:
