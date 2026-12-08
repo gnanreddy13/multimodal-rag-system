@@ -271,13 +271,20 @@ if "collection" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+# the question is read before the sidebar is drawn, so "New chat" already shows while the first answer
+# is being written (st.chat_input stays at the bottom of the page wherever it is called)
+question = st.chat_input(f"Ask about {st.session_state.collection}…")
+if not question:
+    question = st.session_state.pop("pending", None)  # a suggestion card was clicked
+question = question.strip() if question else None
+
 # ---------------- sidebar ----------------
 with st.sidebar:
     st.html(
         '<div class="brand"><div class="mark"></div>'
         '<div><div class="name">Multimodal RAG</div><div class="tag">Ask your documents and images</div></div></div>'
     )
-    if st.session_state.messages:
+    if st.session_state.messages or question:
         if st.button("New chat", icon=":material/edit_square:", use_container_width=True):
             st.session_state.messages = []
             st.rerun()
@@ -358,10 +365,6 @@ with st.sidebar:
         )
 
 # ---------------- main ----------------
-question = st.chat_input(f"Ask about {st.session_state.collection}…")
-if not question:
-    question = st.session_state.pop("pending", None)  # a suggestion card was clicked
-question = question.strip() if question else None
 
 if not st.session_state.messages and not question:
     n_files = counts.get(st.session_state.collection, 0)

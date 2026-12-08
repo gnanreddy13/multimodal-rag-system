@@ -182,6 +182,19 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(sources[0]["file_id"], fid)
         self.assertIn(f"User: What is the {word}?", prompt)
 
+    def test_14_off_topic_question_after_a_relevant_one_is_still_refused(self):
+        # the previous question is used to search follow-ups, but must not make an unrelated question "relevant"
+        word = "velmorite" + uuid.uuid4().hex[:6]
+        data = (f"The {word} is a rare mineral from Iceland. Its colour is a deep violet. "
+                "It forms long thin crystals inside volcanic rock.").encode()
+        fid, _ = self.upload(data, "it_offtopic_after.txt")
+        self.assertEqual(wait_for_status(fid)["status"], "done")
+        history = [{"role": "user", "content": f"What colour is the {word} mineral from Iceland?"},
+                   {"role": "assistant", "content": "Deep violet [1]."}]
+        prompt, sources, _, fixed = query.prepare("How do I bake sourdough bread at home?", history)
+        self.assertEqual(fixed, query.NOT_FOUND)
+        self.assertIsNone(prompt)
+
     def test_10_keyword_search_finds_an_exact_rare_word(self):
         # a made-up word the embedding model has never seen: only the keyword search can match it reliably
         word = "zorbanite" + uuid.uuid4().hex[:6]

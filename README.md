@@ -198,7 +198,7 @@ test and the evaluation need the infrastructure and a worker (the Docker stack o
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v   # 110 unit tests: chunking, end matter, type detection, upload limits, PDF/docx extraction, OCR and document pictures (fake Gemini), Gemini retries, hashing, citation checks, follow-ups, collections, prompt injection
-.venv/bin/python tests/integration_test.py          # 13 end-to-end tests: text/PDF/docx -> worker -> search, dedupe, rejected uploads, failures, retry, delete, keyword search, no-Gemini refusal, follow-up, collections
+.venv/bin/python tests/integration_test.py          # 14 end-to-end tests: text/PDF/docx -> worker -> search, dedupe, rejected uploads, failures, retry, delete, keyword search, no-Gemini refusal (also after another question), follow-up, collections
 .venv/bin/python eval/run_eval.py                   # retrieval quality on eval/questions.json (hybrid)
 .venv/bin/python eval/run_eval.py --mode vector     # same with vector search only, for comparison
 ```

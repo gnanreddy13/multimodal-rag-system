@@ -163,6 +163,13 @@ Query: embed question -> top-k from pgvector -> Gemini writes answer with citati
   for pdf_page_images and gemini_work); common._with_retries shared by gemini() and gemini_stream();
   split_ocr_pages renamed split_by_markers. Checked: own eval (hybrid + vector), ViDoRe and WebQA scores identical
   to before, 13 integration tests, real OCR + streamed answer (2 Gemini calls). Tests: 110 unit.
+- Fixes from the demo rehearsal (2026-12-08): (1) an off-topic question asked after another question passed the
+  relevance check on the previous question's chunks (follow-up search "context + question") and cost a Gemini call.
+  query.search now returns "closest" + keyword_match from the FIRST search only (the question itself, or
+  "context + question" when it refers back), among its top k; is_relevant uses "closest". Off-topic after an earlier
+  question let through: 89/110 -> 33/110 (= the 3/10 that pass alone); all 16 follow-ups/switches still relevant;
+  own eval, follow-up eval and WebQA identical. Integration test 14 added. (2) app.py reads st.chat_input before the
+  sidebar, so "New chat" shows from the first question. Tests: 110 unit, 14 integration.
 
 ## Possible improvements (not started; recommended order)
 1. (done, see above)

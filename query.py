@@ -105,19 +105,25 @@ def search(question, k=TOP_K, timer=None, mode=None, context=None, collection=DE
         queries = [question]
     with timer.stage("embed"):
         vectors = embed(queries)
-    lists, keyword_match = [], False
+    lists = []
     with timer.stage("search"):
         with psycopg.connect(DB) as conn:
             # with a filter, keep walking the HNSW graph until enough chunks of this collection are found
             conn.execute("SET hnsw.iterative_scan = strict_order")
-            for text, vec in zip(queries, vectors):
+            for i, (text, vec) in enumerate(zip(queries, vectors)):
                 params = {"v": vec, "question": text, "k": k if len(queries) == 1 else CANDIDATES,
                           "collection": collection}
                 rows = conn.execute(HYBRID_SQL if mode == "hybrid" else VECTOR_SQL, params).fetchall()
                 lists.append([{**dict(zip(KEYS, r)), "dist": float(r[4]), "score": r[8]} for r in rows])
-                keyword_match = keyword_match or conn.execute(ALL_KEYWORDS_SQL, params).fetchone()[0]
+                if i == 0:
+                    keyword_match = conn.execute(ALL_KEYWORDS_SQL, params).fetchone()[0]
     sources = lists[0] if len(lists) == 1 else fuse(lists)[:k]
-    return {"sources": [{**s, "n": i + 1} for i, s in enumerate(sources)], "keyword_match": keyword_match}
+    # The relevance check only looks at the first search: the question itself, or "context + question" when
+    # it refers back. Otherwise an off-topic question asked after another one would pass on the strength of
+    # the previous question's chunks ("capital of Australia?" after a question about library books).
+    closest = min((s["dist"] for s in lists[0][:k]), default=None)  # among its top k, as before
+    return {"sources": [{**s, "n": i + 1} for i, s in enumerate(sources)], "keyword_match": keyword_match,
+            "closest": closest}
 
 
 REFERRING = {"it", "its", "itself", "they", "them", "their", "theirs", "he", "him", "his", "she", "her",
@@ -147,11 +153,15 @@ def retrieve(question, k=TOP_K, timer=None, mode=None, context=None, collection=
 
 def is_relevant(result, cutoff=RELEVANCE_CUTOFF):
     """Worth asking Gemini? Yes if some chunk is close in meaning (cosine distance <= cutoff),
-    or some chunk contains all of the question's keywords (catches exact names the embedding misses)."""
+    or some chunk contains all of the question's keywords (catches exact names the embedding misses).
+    Both are judged on the question's own search (see search(): 'closest', 'keyword_match')."""
     sources = result["sources"]
     if not sources:
         return False
-    return min(s["dist"] for s in sources) <= cutoff or result["keyword_match"]
+    closest = result.get("closest")
+    if closest is None:
+        closest = min(s["dist"] for s in sources)
+    return closest <= cutoff or result["keyword_match"]
 
 
 def location(s):

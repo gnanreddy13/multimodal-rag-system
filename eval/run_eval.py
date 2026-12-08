@@ -72,7 +72,7 @@ for q in questions:
             # closest chunk among the top 5 (what is_relevant looks at in the app)
             "best_dist": round(min(r["dist"] for r in results[:5]), 3) if results else None,
             "keyword_match": result["keyword_match"],
-            "relevant": is_relevant({**result, "sources": results[:5]}),
+            "relevant": is_relevant({**result, "sources": results[:5], "closest": None}),  # top 5, as in the app
             "embed_ms": timer.ms["embed"],
             "search_ms": timer.ms["search"],
         }
