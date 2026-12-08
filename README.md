@@ -363,24 +363,34 @@ score is the rank of the right page (a page's rank = its best chunk). No Gemini 
 .venv/bin/python -I eval/run_vidore.py delete           # remove the collections again
 ```
 
-Results (hybrid search, 2026-12-07; 90 of 100 PDFs ingested, 10 failed on Gemini's daily limit):
+Results (hybrid search, 2026-12-08; 99 of 100 PDFs ingested, 1 failed: OCR found no text on any of its 5 pages):
 
 | questions | nDCG@5 | recall@5 | MRR@10 | hit@1 |
 |---|---|---|---|---|
-| 403 whose page was ingested (450 pages) | 0.322 | 0.372 | 0.311 | 0.263 |
-| all 451 (missing pages count as misses) | 0.288 | 0.333 | 0.278 | 0.235 |
+| 446 whose page was ingested (495 pages) | 0.307 | 0.357 | 0.296 | 0.249 |
+| all 451 (missing pages count as misses) | 0.304 | 0.353 | 0.293 | 0.246 |
+
+OCR vs image captions on the first 50 pages (46 questions; `ingest-captions` sends each page as an
+image and stores Gemini's caption, collection `vidore-docvqa-captions`):
+
+| first 50 pages | nDCG@5 | recall@5 | MRR@10 | hit@1 |
+|---|---|---|---|---|
+| OCR | 0.501 | 0.565 | 0.484 | 0.435 |
+| image captions | 0.529 | 0.609 | 0.511 | 0.457 |
 
 - Search latency 21 ms. OCR took about 20 s per 5-page call.
 - The scores are low because many DocVQA questions don't say which document they mean: "What is
   the purchase order number?" or "What is the telephone number mentioned at the beginning?" fit
   dozens of the 500 forms. Text-based retrievers score low on this subset in the ViDoRe paper too;
   models that embed the page image (ColPali) do better.
-- 14 of the 450 ingested pages gave no text (mostly photos or near-empty pages).
-- Gemini problems seen during ingestion: "high demand" (503) errors, and a few multi-page replies
+- Captions do slightly better than OCR on the same 50 pages, but the difference is small
+  (46 questions). 3 of the 50 images got no caption (Gemini returned an empty reply); their
+  questions count as misses.
+- 18 of the 495 ingested pages gave no text (mostly photos or near-empty pages).
+- Gemini problems seen during ingestion: "high demand" (503) errors, the free tier's 500 requests
+  per day (10 PDFs failed on 2026-12-07 and were retried the next day), and a few multi-page replies
   without the `=== PAGE k ===` markers. The worker now OCRs those pages one at a time instead of
   failing the file.
-- The captions-vs-OCR comparison (`ingest-captions`) has not been run yet: the free tier's 500
-  requests per day were used up.
 
 **Timings.** The worker logs each file's stages (`download · extract/caption · embed · store · total`)
 and stores them in `files.timings`. Every answer in the UI shows `embed · search · first words · gemini · total` ("first words" is

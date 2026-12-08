@@ -140,12 +140,15 @@ Query: embed question -> top-k from pgvector -> Gemini writes answer with citati
 - ViDoRe DocVQA benchmark (2026-12-07): eval/run_vidore.py (prepare / ingest / ingest-captions / score / delete),
   data in eval/data/vidore-docvqa/ (HF vidore/docvqa_test_subsampled_beir, MIT, 292 MB, downloaded with the user's OK).
   500 scanned pages packed 5 per image-only PDF -> 100 PDFs, collection vidore-docvqa (Gemini OCR); page rank = best
-  chunk of 100 fetched. 90/100 PDFs ingested (10 failed: Gemini 503 overload, then the 500/day free-tier limit).
-  Hybrid: 403 questions on ingested pages nDCG@5 0.322, recall@5 0.372, MRR@10 0.311, hit@1 0.263 (all 451: 0.288);
-  21 ms search. Low because DocVQA questions are vague ("What is the purchase order number?"). Fix found: Gemini
-  sometimes drops === PAGE k === markers -> common.MissingMarkers, extract.from_pdf re-OCRs that batch page by page.
-  Not done yet: retry the 10 failed PDFs (`run_vidore.py ingest` again) and ingest-captions (50 calls) once the daily
-  quota resets. Collection vidore-docvqa still exists. Tests: 106 unit.
+  chunk of 100 fetched. 99/100 PDFs ingested (10 failed on 2026-12-07 on Gemini 503 / the 500/day limit, retried
+  2026-12-08; docvqa_098.pdf still fails: OCR found no text). 18 of 495 ingested pages have no text.
+  Hybrid: 446 questions on ingested pages nDCG@5 0.307, recall@5 0.357, MRR@10 0.296, hit@1 0.249 (all 451: nDCG@5
+  0.304, recall@5 0.353, MRR@10 0.293, hit@1 0.246); 21 ms search. Low because DocVQA questions are vague ("What is
+  the purchase order number?"). Captions vs OCR (first 50 pages, 46 questions, collection vidore-docvqa-captions,
+  47/50 captioned, 3 empty Gemini replies): OCR nDCG@5 0.501 / recall@5 0.565 / MRR@10 0.484 / hit@1 0.435,
+  captions 0.529 / 0.609 / 0.511 / 0.457. Fix found: Gemini sometimes drops === PAGE k === markers ->
+  common.MissingMarkers, extract.from_pdf re-OCRs that batch page by page. Collections vidore-docvqa and
+  vidore-docvqa-captions still exist. Tests: 106 unit.
 
 ## Possible improvements (not started; recommended order)
 1. (done, see above)
