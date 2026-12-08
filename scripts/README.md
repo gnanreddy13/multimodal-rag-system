@@ -18,6 +18,7 @@ the real code is in the project root. Run them from the project root, for exampl
 | `gemini_test.py` | Gemini key works for a text call and an image call (2 API calls) |
 | `make_scanned_sample.py` | builds `samples/bicycle_history_scan.pdf` (image-only pages, for OCR) |
 | `make_figure_samples.py` | builds `samples/library_report.pdf` (bar chart) and `samples/print_shop_process.docx` (diagram) |
+| `make_architecture_diagram.py` | draws `docs/architecture.svg` (the PNG was exported from it with macOS AppKit) |
 
 Notes:
 - They use hardcoded `localhost` settings, not the config in `common.py`.

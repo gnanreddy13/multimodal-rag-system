@@ -8,20 +8,9 @@ Semester project, supervisor: Dr. T V Gopal.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    UI[Streamlit app] -- upload --> M[(MinIO<br/>bucket: uploads)]
-    UI -- event --> K[[Kafka<br/>topic: file-upload]]
-    K --> W[Worker]
-    M --> W
-    W -- text / PDF / docx: extract + chunk --> E[MiniLM embed<br/>384 dims]
-    W -- image: caption + text in image --> G1[Gemini] --> E
-    E --> P[(Postgres + pgvector<br/>files, chunks)]
-    UI -- question --> Q[embed question] --> P
-    P -- top-5 chunks<br/>vector + keyword search --> R{relevant?}
-    R -- yes --> G2[Gemini answer<br/>with citations] --> UI
-    R -- no --> NF[not found,<br/>no Gemini call] --> UI
-```
+![Architecture: ingestion (upload, Kafka, worker, Gemini OCR/captions, MiniLM, pgvector) and question answering (hybrid search, relevance check, Gemini answer, citation check)](docs/architecture.svg)
+
+(PNG for slides: `docs/architecture.png`; redraw with `python -m scripts.make_architecture_diagram`.)
 
 1. **Upload**: the file is checked first (see [Safety](#safety)): empty, too big or unsupported
    files are rejected before anything is stored. Then it goes to MinIO, a row is created in `files`
@@ -466,7 +455,8 @@ pictures) are skipped and listed with their number of calls; add `--gemini` to i
 | `reindex.py` | re-chunk and re-embed ingested files after a chunking change |
 | `tests/` | unit tests (`test_units.py`), end-to-end test (`integration_test.py`), test files built in memory (`fixtures.py`) |
 | `eval/` | own eval sets (`questions.json`, `followups.json`), `run_eval.py`, BEIR SciFact benchmark (`run_beir.py`), COCO image benchmark (`run_coco.py`), ViDoRe DocVQA scanned-page benchmark (`run_vidore.py`), WebQA mixed text + image benchmark (`run_webqa.py`), helpers they share (`bench.py`: upload and wait, delete, metrics), data in `data/` (not in git), prompt-injection check, saved runs in `results/` |
-| `scripts/` | early step-by-step experiment scripts (see `scripts/README.md`) |
+| `scripts/` | early step-by-step experiment scripts, sample-file and diagram generators (see `scripts/README.md`) |
+| `docs/` | architecture diagram (`architecture.svg`, `architecture.png`) |
 | `samples/` | sample files and their licenses (`samples/SOURCES.md`) |
 
 ## Limitations
