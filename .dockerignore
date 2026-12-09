@@ -3,6 +3,7 @@
 .venv/
 .git/
 .claude/
+CLAUDE.md
 .vscode/
 __pycache__/
 *.pyc

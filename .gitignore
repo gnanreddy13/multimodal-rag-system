@@ -2,9 +2,12 @@
 *.log
 .DS_Store
 .venv/
-.env
 __pycache__/
 .vscode/
+
+# local tool files (Claude Code), not part of the project
+CLAUDE.md
+.claude/
 
 # downloaded benchmark data (download steps at the top of eval/run_beir.py)
 eval/data/
